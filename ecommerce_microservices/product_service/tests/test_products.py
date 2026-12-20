@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from datetime import datetime, timezone
 
 from app.main import app
 
@@ -85,3 +86,45 @@ def test_root_and_favicon_do_not_return_not_found():
         "docs": "/docs",
     }
     assert client.get("/favicon.ico").status_code == 204
+
+
+def test_product_search_filter_sort_and_pagination(monkeypatch):
+    import app.main as product_main
+
+    collection = FakeCollection()
+    collection.products = {
+        "p1": {
+            "product_id": "p1",
+            "name": "Blue Phone",
+            "description": "Smartphone",
+            "price": 500,
+            "quantity": 10,
+            "category": "Phones",
+            "brand": "Acme",
+            "rating": 4.5,
+            "popularity": 20,
+            "created_at": datetime.now(timezone.utc),
+            "updated_at": datetime.now(timezone.utc),
+        },
+        "p2": {
+            "product_id": "p2",
+            "name": "Red Phone",
+            "description": "Smartphone",
+            "price": 900,
+            "quantity": 2,
+            "category": "Phones",
+            "brand": "Acme",
+            "rating": 4.8,
+            "popularity": 30,
+            "created_at": datetime.now(timezone.utc),
+            "updated_at": datetime.now(timezone.utc),
+        },
+    }
+    monkeypatch.setattr(product_main, "get_products_collection", lambda: collection)
+    client = TestClient(app)
+
+    result = client.get("/products?brand=Acme&sort_by=price&sort_order=asc&page=1&page_size=1")
+    assert result.status_code == 200
+    assert len(result.json()) == 1
+    assert result.json()[0]["product_id"] == "p1"
+    assert client.get("/products?search=Red").json()[0]["name"] == "Red Phone"

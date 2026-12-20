@@ -10,6 +10,14 @@ class ProductCreate(BaseModel):
     price: float = Field(gt=0, allow_inf_nan=False)
     quantity: int = Field(ge=0)
     category: str = Field(min_length=1, max_length=100)
+    subcategory: Optional[str] = Field(default=None, max_length=100)
+    brand: Optional[str] = Field(default=None, max_length=100)
+    image_urls: list[str] = Field(default_factory=list, max_length=20)
+    specifications: dict[str, str] = Field(default_factory=dict)
+    rating: float = Field(default=0, ge=0, le=5)
+    popularity: int = Field(default=0, ge=0)
+    available: bool = True
+    low_stock_threshold: int = Field(default=5, ge=0)
 
 
 class ProductUpdate(BaseModel):
@@ -18,6 +26,14 @@ class ProductUpdate(BaseModel):
     price: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     quantity: Optional[int] = Field(default=None, ge=0)
     category: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    subcategory: Optional[str] = Field(default=None, max_length=100)
+    brand: Optional[str] = Field(default=None, max_length=100)
+    image_urls: Optional[list[str]] = Field(default=None, max_length=20)
+    specifications: Optional[dict[str, str]] = Field(default=None)
+    rating: Optional[float] = Field(default=None, ge=0, le=5)
+    popularity: Optional[int] = Field(default=None, ge=0)
+    available: Optional[bool] = Field(default=None)
+    low_stock_threshold: Optional[int] = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def reject_null_values(self) -> "ProductUpdate":

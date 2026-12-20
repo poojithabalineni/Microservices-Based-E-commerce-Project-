@@ -13,3 +13,7 @@ def get_mongo_client() -> MongoClient:
 
 def get_orders_collection() -> Collection:
     return get_mongo_client()[settings.database_name]["orders"]
+
+
+def get_idempotency_collection() -> Collection:
+    return get_mongo_client()[settings.database_name]["idempotency"]

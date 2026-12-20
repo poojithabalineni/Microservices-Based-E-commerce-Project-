@@ -13,3 +13,7 @@ def get_mongo_client() -> MongoClient:
 
 def get_products_collection() -> Collection:
     return get_mongo_client()[settings.database_name]["products"]
+
+
+def get_stock_history_collection() -> Collection:
+    return get_mongo_client()[settings.database_name]["stock_history"]

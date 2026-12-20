@@ -24,7 +24,11 @@ class FakeCollection:
 
     def find_one_and_update(self, query, update, return_document=None):
         order = self.orders.get(query["order_id"])
-        if order is None or order["order_status"] != query.get("order_status", order["order_status"]):
+        expected_status = query.get("order_status")
+        if isinstance(expected_status, dict) and "$in" in expected_status:
+            if order is None or order["order_status"] not in expected_status["$in"]:
+                return None
+        elif order is None or order["order_status"] != expected_status:
             return None
         order.update(update["$set"])
         return order.copy()
@@ -133,3 +137,45 @@ async def test_order_write_failure_restores_reserved_stock(monkeypatch):
 
     assert response.status_code == 503
     assert stock["quantity"] == 5
+
+
+@pytest.mark.anyio
+async def test_multi_product_order(monkeypatch):
+    import app.main as order_main
+
+    collection = FakeCollection()
+    stock = {"p1": 5, "p2": 3}
+    products = {
+        "p1": {"name": "Phone", "price": 800, "quantity": 5},
+        "p2": {"name": "Case", "price": 20, "quantity": 3},
+    }
+    monkeypatch.setattr(order_main, "get_orders_collection", lambda: collection)
+
+    async def product_request(method, path, *, json=None):
+        if method == "GET":
+            product_id = path.rsplit("/", 1)[-1]
+            return httpx.Response(200, json=products[product_id], request=httpx.Request(method, path))
+        product_id = path.rsplit("/", 2)[-2]
+        if json["operation"] == "decrement":
+            stock[product_id] -= json["quantity"]
+        else:
+            stock[product_id] += json["quantity"]
+        return httpx.Response(200, json={"quantity": stock[product_id]}, request=httpx.Request(method, path))
+
+    monkeypatch.setattr(order_main, "product_request", product_request)
+    with TestClient(app) as client:
+        response = client.post(
+            "/orders",
+            json={
+                "customer_id": "customer-1",
+                "items": [
+                    {"product_id": "p1", "quantity": 2},
+                    {"product_id": "p2", "quantity": 1},
+                ],
+            },
+        )
+
+    assert response.status_code == 201
+    assert response.json()["total_price"] == 1620
+    assert len(response.json()["items"]) == 2
+    assert stock == {"p1": 3, "p2": 2}

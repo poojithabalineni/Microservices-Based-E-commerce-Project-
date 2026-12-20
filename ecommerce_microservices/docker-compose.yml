@@ -15,7 +15,7 @@ services:
     build:
       context: ./product_service
     ports:
-      - "8001:8001"
+      - "18001:8001"
     environment:
       MONGODB_URL: mongodb://mongodb:27017
       DATABASE_NAME: product_service
@@ -37,6 +37,18 @@ services:
         condition: service_healthy
       product_service:
         condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_PRODUCT_API_URL: http://localhost:18001
+        VITE_ORDER_API_URL: http://localhost:8002
+    ports:
+      - "5175:80"
+    depends_on:
+      - product_service
+      - order_service
 
 volumes:
   mongodb_data:
